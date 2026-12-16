@@ -264,6 +264,13 @@ class SurveyJSView extends StyleView
                 __DIR__ . "/js/6_leaflet.js",            // Vendored Leaflet 1.9.4 (v1.4.11) — used by the `gpx` question
                 __DIR__ . "/js/7_gpxQuestionWidget.js"   // Custom `gpx` question type (v1.4.11)
             );
+            // The plugin's own scripts change with the plugin, not with core: core's `?v=` is the core
+            // version, so after a plugin update browsers kept the old files. Version them by file date.
+            foreach ($local as $i => $file) {
+                if (strpos($file, '.min.js') === false && is_file($file)) {
+                    $local[$i] = $file . '?v=' . filemtime($file);
+                }
+            }
         }
         return parent::get_js_includes($local);
     }
