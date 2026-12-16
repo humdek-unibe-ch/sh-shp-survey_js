@@ -294,6 +294,16 @@ function initSurveyCreator() {
                 options.survey.onTextMarkdown.add(applyHtml);
             });
         }
+        // A file question added in the Creator uploads its files to the server
+        // instead of storing them as base64 in the response (v1.9.0). The value is
+        // written explicitly into the JSON, so surveys that omit it keep the
+        // SurveyJS default. A copied question keeps the setting of its source;
+        // authors can still switch "Store file content as text" on by hand.
+        creator.onQuestionAdded.add((_, options) => {
+            if (options.reason !== "ELEMENT_COPIED" && options.question && options.question.getType() === "file") {
+                options.question.storeDataAsText = false;
+            }
+        });
 
         // Helper — true when the property panel is editing a `video`
         // question. SurveyJS lowercases every class name internally so
