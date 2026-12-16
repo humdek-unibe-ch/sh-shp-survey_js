@@ -115,6 +115,12 @@ class SurveyJSView extends StyleView
         if (preg_match('/\{\{[^}]+\}\}/', $raw)) {
             return $raw;
         }
+        // "|path" (BASE_PATH-relative) and "%asset" are router urls with a path, often already
+        // interpolated by core ({{scope.field}} filled in before the view runs): resolve them as
+        // they are; the keyword branch below would remove every "/" and glue the segments together.
+        if ($raw[0] === '|' || $raw[0] === '%') {
+            return $this->model->get_services()->get_router()->get_url($raw);
+        }
         $keyword = preg_replace('/^\/+/', '', $raw);
         return $this->model->get_link_url(str_replace("/", "", $keyword));
     }
