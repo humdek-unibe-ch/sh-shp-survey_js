@@ -1,6 +1,4 @@
 var autoSaveTimers = {};
-// A variable that will store files until the survey is completed
-const tempFileStorage = {};
 var surveyJSIsSaving = false;
 // Set once the session-expired dialog is shown, so concurrent saves don't stack dialogs.
 var surveyJSSessionExpiredHandled = false;
@@ -289,7 +287,8 @@ function initSurveyJS() {
             meta['pages'][meta['pages'].length - 1]['end_time'] = new Date(dateNow);
             meta['pages'][meta['pages'].length - 1]['duration'] = ((dateNow - new Date(meta['pages'][meta['pages'].length - 1]['start_time'])) / 1000);
             survey.setValue('_meta', meta);
-            uploadFiles(survey)
+            // files are uploaded when they are chosen (onUploadFiles), nothing is pending here
+            Promise.resolve()
                 .then(() => {
                     saveSurveyJS(sender).then((res) => {
                         if (res) {
@@ -319,60 +318,32 @@ function initSurveyJS() {
         });
 
 
-        // custom catch for upload files when storeDataAsText is false
+        // Files of questions with storeDataAsText false: each file is uploaded as soon as it is
+        // chosen, one request per file, and the answer only keeps the returned ?file_path= link.
+        // Before, the files waited in memory until "Complete": autosaves wrote the base64
+        // preview into the answer, a reload lost them, a second selection replaced the first
+        // (concat result dropped) and all files went in one request (post_max_size).
         survey.onUploadFiles.add((_, options) => {
-            // Add files to the temporary storage
-            if (tempFileStorage[options.name] !== undefined && tempFileStorage[options.name].length > 0) {
-                tempFileStorage[options.name].concat(options.files);
-            } else {
-                tempFileStorage[options.name] = options.files;
-            }
-            // Load file previews
-            const content = [];
-            options.files.forEach(file => {
-                const fileReader = new FileReader();
-                fileReader.onload = () => {
-                    content.push({
-                        name: file.name,
-                        type: file.type,
-                        content: fileReader.result,
-                        file: file
-                    });
-                    if (content.length === options.files.length) {
-                        // Return a file for preview as a { file, content } object 
-                        options.callback(
-                            content.map(fileContent => {
-                                return {
-                                    file: fileContent.file,
-                                    content: fileContent.content
-                                };
-                            })
-                        );
-                    }
-                };
-                fileReader.readAsDataURL(file);
+            const responseId = survey.data['response_id'];
+            const uploaded = [];
+            const errors = [];
+            options.files.reduce((chain, file) => chain.then(() =>
+                uploadSurveyFile(file, responseId, options.name).then(content => {
+                    uploaded.push({ file: file, content: content });
+                }).catch(() => {
+                    errors.push(uploadErrorText(survey, file.name));
+                })
+            ), Promise.resolve()).then(() => {
+                options.callback(uploaded, errors);
             });
-
         });
 
-        // Handles file removal
+        // A file removed from the answer is also deleted on the server (only the uploader
+        // may delete it there). fileName null = "Clear all".
         survey.onClearFiles.add((_, options) => {
-            // Empty the temporary file storage if "Clear All" is clicked 
-            if (options.fileName === null) {
-                tempFileStorage[options.name] = [];
-                options.callback("success");
-                return;
-            }
-
-            // Remove an individual file
-            const tempFiles = tempFileStorage[options.name];
-            if (!!tempFiles) {
-                const fileInfoToRemove = tempFiles.filter(file => file.name === options.fileName)[0];
-                if (fileInfoToRemove) {
-                    const index = tempFiles.indexOf(fileInfoToRemove);
-                    tempFiles.splice(index, 1);
-                }
-            }
+            const files = Array.isArray(options.value) ? options.value : [];
+            files.filter(file => options.fileName === null || file.name === options.fileName)
+                .forEach(file => deleteSurveyFile(file.content));
             options.callback("success");
         });
 
@@ -497,71 +468,42 @@ function saveSurveyJS(survey, newPageNo) {
 }
 
 /**
- * Upload files associated with survey questions and update question values with metadata.
- *
- * @param {Survey} survey - The survey object containing questions and data.
- * @returns {Promise} A Promise that resolves when all file uploads are completed successfully,
- *                    or rejects if any of the uploads fail.
+ * Upload one file of a file question; resolves with the stored link (?file_path=...).
+ * One file per request keeps every request within the server's upload limits.
  */
-function uploadFiles(survey) {
-    return new Promise((resolve, reject) => {
-        const questionsToUpload = Object.keys(tempFileStorage);
+function uploadSurveyFile(file, responseId, questionName) {
+    const formData = new FormData();
+    formData.append("upload_file", file);
+    formData.append("upload_files", true);
+    formData.append("response_id", responseId);
+    formData.append("question_name", questionName);
+    return fetch(window.location.href, { method: "POST", body: formData })
+        .then(response => response.ok ? response.json() : Promise.reject(response.status))
+        .then(data => {
+            const content = data && data[file.name];
+            return content ? content : Promise.reject("not saved");
+        });
+}
 
-        if (questionsToUpload.length === 0) {
-            resolve(); // No files to upload, resolve immediately
-        } else {
-            const uploadPromises = [];
+/**
+ * Delete an uploaded file that was removed from an answer. Best effort: the answer
+ * no longer links the file either way.
+ */
+function deleteSurveyFile(content) {
+    if (typeof content !== "string" || content.indexOf("?file_path=") !== 0) {
+        return;
+    }
+    const formData = new FormData();
+    formData.append("delete_file", "1");
+    formData.append("file_path", content);
+    fetch(window.location.href, { method: "POST", body: formData }).catch(() => { });
+}
 
-            for (let i = 0; i < questionsToUpload.length; i++) {
-                const questionName = questionsToUpload[i];
-                const question = survey.getQuestionByName(questionName);
-                const filesToUpload = tempFileStorage[questionName];
-
-                const formData = new FormData();
-                filesToUpload.forEach(file => {
-                    formData.append(file.name, file);
-                });
-
-                formData.append("upload_files", true);
-                formData.append("response_id", survey.data['response_id']);
-                formData.append("question_name", questionName);
-
-                const uploadPromise = fetch(window.location.href, {
-                    method: "POST",
-                    body: formData
-                })
-                    .then((response) => {
-                        return response.json()
-                    })
-                    .then(data => {
-                        // Save metadata about uploaded files as the question value
-                        question.value = filesToUpload.map(file => {
-                            return {
-                                name: file.name,
-                                type: file.type,
-                                content: data[file.name]
-                            };
-                        });
-
-                    })
-                    .catch(error => {
-                        console.error("Error:", error);
-                        reject(error); // Reject the promise if there's an error
-                    });
-
-                uploadPromises.push(uploadPromise);
-            }
-
-            // Wait for all upload promises to complete before resolving
-            Promise.all(uploadPromises)
-                .then(() => {
-                    resolve(); // All uploads completed successfully
-                })
-                .catch(error => {
-                    reject(error); // Reject if any of the uploads failed
-                });
-        }
-    });
+function uploadErrorText(survey, fileName) {
+    const german = String(survey.locale || document.documentElement.lang || '').indexOf('de') === 0;
+    return german
+        ? '"' + fileName + '" konnte nicht hochgeladen werden (zu gross, Dateityp oder Verbindung). Bitte nochmals versuchen.'
+        : '"' + fileName + '" could not be uploaded (too large, file type or connection). Please try again.';
 }
 
 /**
