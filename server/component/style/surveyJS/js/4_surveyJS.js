@@ -87,10 +87,29 @@ function applyHtml(survey) {
 
 $(document).ready(function () {
     initSurveyJS();
+    // A survey can also arrive after page load: core's refresh events (page
+    // field enable_event_listener) replace a section's HTML with a fresh
+    // render. Start every survey holder that shows up that way.
+    if (window.MutationObserver) {
+        new MutationObserver(function (mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+                if (mutations[i].addedNodes.length > 0) {
+                    initSurveyJS();
+                    return;
+                }
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+    }
 });
 
+// counts the surveys of the page over its whole life, so a survey started
+// later never reuses the element ids of an earlier one
+var surveyJsCount = 0;
+
 function initSurveyJS() {
-    $('.selfHelp-survey-js-holder').each(function (surveyIndex) {
+    // a holder is started once; its data attributes are removed when it starts
+    $('.selfHelp-survey-js-holder[data-survey-js]').each(function () {
+        const surveyIndex = surveyJsCount++;
         const surveyContent = $(this).data('survey-js');
         const surveyFields = $(this).data('survey-js-fields');
         const lastResponse = $(this).data('survey-js-last-response');
