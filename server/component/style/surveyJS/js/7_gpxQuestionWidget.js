@@ -888,8 +888,24 @@
                 } else {
                     current.textContent = "GPX route";
                 }
-                clearBtn.hidden = false;
+                clearBtn.hidden = question.isReadOnly;
             }
+
+            // Read-only (survey in display mode, readOnly question or panel):
+            // no new file and no clear. The controls are disabled and hidden, the
+            // file name, map and stats stay. Done in JS (not CSS) so it does not
+            // depend on the gulp CSS bundle.
+            var fileLabel = el.querySelector(".sjs-gpx__file-label");
+            function applyReadOnly() {
+                var ro = !!question.isReadOnly;
+                input.disabled = ro;
+                clearBtn.disabled = ro;
+                if (fileLabel) fileLabel.hidden = ro;
+                if (fileBtn) fileBtn.tabIndex = ro ? -1 : 0;
+                if (ro) clearBtn.hidden = true;
+                else clearBtn.hidden = !(question.value && typeof question.value === "object");
+            }
+            question.readOnlyChangedCallback = applyReadOnly;
 
             // Initial render from previously-saved value (restore path).
             function restoreFromValue() {
@@ -904,6 +920,7 @@
                 }
             }
             restoreFromValue();
+            applyReadOnly();
 
             // File-input change handler. The full happy path:
             //   1. Validate extension (.gpx).
@@ -914,6 +931,7 @@
             //   6. On upload success, set main answer + sibling file field.
             //   7. Render map + stats.
             input.addEventListener("change", function () {
+                if (question.isReadOnly) { input.value = ""; return; }
                 showError(null);
                 showStatus(null);
                 var file = input.files && input.files[0];
@@ -993,6 +1011,7 @@
             // file from the server (best-effort).
             clearBtn.addEventListener("click", function (e) {
                 e.preventDefault();
+                if (question.isReadOnly) return;
                 var prev = getFileFieldValue(question);
                 if (Array.isArray(prev) && prev.length > 0 && prev[0] && prev[0].content) {
                     deleteGpxOnServer(prev[0].content, question);
@@ -1046,6 +1065,7 @@
             } catch (e) { /* ignore */ }
             if (question) {
                 try { question.valueChangedCallback = null; } catch (e) {}
+                try { question.readOnlyChangedCallback = null; } catch (e) {}
             }
         }
     };
