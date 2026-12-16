@@ -593,29 +593,22 @@ class SurveyJSModel extends StyleModel
      */
     public function delete_uploaded_gpx($file_path)
     {
-        if (!is_string($file_path) || $file_path === '') return false;
-        $marker = '?file_path=';
-        if (strpos($file_path, $marker) === 0) {
-            $file_path = substr($file_path, strlen($marker));
-        }
-        $file_path = str_replace(array("\r", "\n"), '', $file_path);
-        // Refuse path-traversal attempts.
-        if (strpos($file_path, '..') !== false) return false;
-        // Must start with the configured upload folder.
-        if (strpos($file_path, SURVEYJS_UPLOAD_FOLDER . '/') !== 0) return false;
-        // Only allow .gpx files for this controller action.
-        if (strtolower(pathinfo($file_path, PATHINFO_EXTENSION)) !== 'gpx') return false;
+        $files = new SurveyJSFiles($this->get_services());
+        return $files->delete($file_path, array('gpx'));
+    }
 
-        $upload_root_abs = realpath(__DIR__ . '/../../../../' . SURVEYJS_UPLOAD_FOLDER);
-        $abs             = realpath(__DIR__ . '/../../../../' . $file_path);
-        if (!$abs || !$upload_root_abs) return false;
-        // Belt-and-braces: real path must live inside the upload root.
-        if (strpos($abs, $upload_root_abs) !== 0) return false;
-        if (!is_file($abs)) {
-            // Already gone — treat as success so the client can move on.
-            return true;
-        }
-        return @unlink($abs);
+    /**
+     * Delete a file the session user uploaded and then removed from an answer.
+     * Only the uploader may delete (SurveyJSFiles::delete()).
+     *
+     * @param string $file_path
+     *  `?file_path=upload/...` as stored in the answer
+     * @return bool
+     */
+    public function delete_uploaded_file($file_path)
+    {
+        $files = new SurveyJSFiles($this->get_services());
+        return $files->delete($file_path);
     }
 
     /**

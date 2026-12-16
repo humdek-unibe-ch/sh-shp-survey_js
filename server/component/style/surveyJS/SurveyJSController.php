@@ -57,10 +57,12 @@ class SurveyJSController extends BaseController
             };
             uopz_allow_exit(true);
             exit();
-        } else if (isset($_POST['delete_gpx']) && isset($_POST['file_path'])) {
-            // GPX-specific delete (v1.4.11). Limited to files inside the
-            // configured survey upload root to prevent path traversal.
-            $ok = $this->model->delete_uploaded_gpx($_POST['file_path']);
+        } else if ((isset($_POST['delete_gpx']) || isset($_POST['delete_file'])) && isset($_POST['file_path'])) {
+            // A file the user removed from an answer: only the uploader may delete it
+            // (SurveyJSFiles::delete()); delete_gpx is limited to .gpx files.
+            $ok = isset($_POST['delete_gpx'])
+                ? $this->model->delete_uploaded_gpx($_POST['file_path'])
+                : $this->model->delete_uploaded_file($_POST['file_path']);
             header("Content-Type: application/json");
             echo json_encode(array("status" => $ok ? "ok" : "error"), JSON_UNESCAPED_UNICODE);
             uopz_allow_exit(true);
