@@ -266,6 +266,12 @@ class SurveyJSModel extends StyleModel
         $data_config = $this->get_db_field('data_config');
         $survey['section_name'] = $this->section_name;
         $survey['content'] = $this->calc_dynamic_values($survey, $data_config);
+        if (is_string($survey['content']) && json_decode($survey['content']) === null) {
+            // Core interpolation runs addslashes, so a value with an apostrophe arrives as \'
+            // which is not valid JSON and stops the survey from loading. Undo only an
+            // unescaped \' (an even number of backslashes before it is a literal backslash).
+            $survey['content'] = preg_replace("/(?<!\\\\)((?:\\\\\\\\)*)\\\\'/", "$1'", $survey['content']);
+        }
         if($this->dynamic_replacement){
             $survey['content'] = json_encode($this->dynamic_replacement);
         }
