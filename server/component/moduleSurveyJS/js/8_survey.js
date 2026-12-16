@@ -58,13 +58,22 @@ window['surveyjs-widgets'].microphone(Survey);
             var isValueChanging = false;
             editor.on("text-change", function (eventName, ...args) {
                 isValueChanging = true;
-                question.value = editor.root.innerHTML;
+                // Quill 2 keeps lists as <ol><li data-list="bullet">; store real <ul>/<ol>
+                // instead (e-mails and other pages have no Quill CSS). getSemanticHTML()
+                // writes every space as &nbsp;, which stops lines from wrapping.
+                // An editor without text or embeds still holds "<p></p>": store no value,
+                // so a required question stays unanswered.
+                var isEmpty = editor.getText().trim() === "" &&
+                    !editor.getContents().ops.some(function (op) { return typeof op.insert !== "string"; });
+                question.value = isEmpty ? undefined : editor.getSemanticHTML().replace(/&nbsp;/g, " ");
                 isValueChanging = false;
             });
             var updateValueHandler = function () {
                 if (isValueChanging) return;
                 const text = question.value || "";
-                editor.root.innerHTML = text;
+                // Through Quill's HTML conversion: <ul>/<li> set as raw HTML are dropped.
+                // "silent": loading is not an edit, the value stays as stored.
+                editor.setContents(editor.clipboard.convert({ html: text }), "silent");
             };
             question.valueChangedCallback = updateValueHandler;
             question.readOnlyChangedCallback = function () {
