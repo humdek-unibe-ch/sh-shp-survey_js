@@ -208,6 +208,25 @@ class SurveyJSHooks extends BaseHooks
     }
 
     /**
+     * Serve a SurveyJS upload on any page. A stored file answer is the
+     * relative link `?file_path=upload/...`, which the browser resolves
+     * against the page that shows it (a CMS page, the survey itself, the
+     * dashboard). Requests that are not for a SurveyJS upload continue down
+     * the hook chain unchanged.
+     * @param array $args
+     *  Hook arguments for Selfhelp::web_call
+     */
+    public function serveUploadedFile($args)
+    {
+        if (isset($_GET['file_path']) && is_string($_GET['file_path'])) {
+            require_once __DIR__ . "/SurveyJSFiles.php";
+            $files = new SurveyJSFiles($this->services);
+            $files->output($_GET['file_path']); // stops when it is a SurveyJS upload
+        }
+        return $this->execute_private_method($args);
+    }
+
+    /**
      * Get the plugin version
      */
     public function get_plugin_db_version($plugin_name = 'survey-js')

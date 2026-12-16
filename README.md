@@ -167,6 +167,18 @@ The plugin includes a comprehensive dashboard for viewing and analyzing survey r
 - Data visualization
 - Export capabilities
 
+## Uploaded files
+
+A `file` question added in the Creator uploads its files (`storeDataAsText: false`, since v1.9.0).
+The files are stored under `upload/<survey>/<response_id>/<user_code>/<question>/` in the plugin
+folder, and the answer holds `{"name", "type", "content": "?file_path=upload/..."}`.
+
+`?file_path=…` is a relative link and works on any page: the dashboard, the survey itself and any CMS
+page that shows the answer, e.g. `<img src="{{content}}">` inside a `loop` over the answer.
+A file is served only to a logged-in user who owns the response or has select access on the
+`moduleSurveyJSDashboard` page. Give a researcher group that page access to let it see all files.
+The web server must deny direct access to `server/` (see `server/apache.default.conf` in SelfHelp).
+
 ## Documentation
 
 - [Survey usage guide](docs/SURVEY_USAGE.md) — how to create/configure/test surveys in SelfHelp.
