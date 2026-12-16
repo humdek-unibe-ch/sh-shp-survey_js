@@ -5,6 +5,7 @@
 ?>
 <?php
 require_once __DIR__ . "/../../../../../../component/style/StyleModel.php";
+require_once __DIR__ . "/../../SurveyJSFiles.php";
 
 /**
  * This class is used to prepare all data related to the form style
@@ -529,31 +530,20 @@ class SurveyJSModel extends StyleModel
         $return_files = array();
 
         foreach ($_FILES as $index => $file) {
-            $question_name = $_POST['question_name'];
-            $response_id = $_POST['response_id'];
-            $rel_path = SURVEYJS_UPLOAD_FOLDER . '/' . $survey_id . '/' . $response_id . '/' . $user_code . '/' . $question_name;
-            $new_directory = __DIR__ . '/../../../../' . $rel_path;
-            $new_file_name = '[' . $survey_id . '][' . $response_id . '][' . $user_code . '][' . $question_name . ']' . $file['name'];
-            $new_file_name_full_path = $new_directory . '/' . $new_file_name;
-            $new_file_name_full_path = str_replace(array("\r", "\n"), '', $new_file_name_full_path);
-            $new_directory = str_replace(array("\r", "\n"), '', $new_directory);
-            $rel_path = str_replace(array("\r", "\n"), '', $rel_path);
-            $new_file_name = str_replace(array("\r", "\n"), '', $new_file_name);
-
-
-            // Create the directory if it doesn't exist
-            if (!is_dir($new_directory)) {
-                if (!mkdir($new_directory, 0755, true)) {
-                    // Handle the error (e.g., log or display an error message)
-                    return false;
-                }
+            // response_id and question_name come from the request: upload_target()
+            // refuses values that could leave the upload folder and file types
+            // outside the whitelist (acceptedTypes is only checked in the browser).
+            $target = SurveyJSFiles::upload_target($survey_id, $_POST['response_id'], $user_code, $_POST['question_name'], $file['name']);
+            // a phone often names every photo "image.jpg": never overwrite, add -2, -3, ...
+            $info = pathinfo(basename(str_replace('\\', '/', (string)$file['name'])));
+            for ($n = 2; $target !== false && is_file($target['file']) && $n < 1000; $n++) {
+                $name = $info['filename'] . '-' . $n . (isset($info['extension']) ? '.' . $info['extension'] : '');
+                $target = SurveyJSFiles::upload_target($survey_id, $_POST['response_id'], $user_code, $_POST['question_name'], $name);
             }
-
-            if (!move_uploaded_file($file['tmp_name'], $new_file_name_full_path)) {
+            if ($target === false || is_file($target['file']) || !move_uploaded_file($file['tmp_name'], $target['file'])) {
                 return false;
-            } else {
-                $return_files[$file['name']] = '?file_path=' . $rel_path . '/' . $new_file_name;
             }
+            $return_files[$file['name']] = $target['value'];
         }
         return $return_files;
     }
@@ -583,24 +573,9 @@ class SurveyJSModel extends StyleModel
             $response_id   = isset($_POST['response_id'])   ? $_POST['response_id']   : '';
             if ($question_name === '' || $response_id === '') return false;
 
-            // Whitelist .gpx only.
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if ($ext !== 'gpx') return false;
-
-            $rel_path     = SURVEYJS_UPLOAD_FOLDER . '/' . $survey_id . '/' . $response_id . '/' . $user_code . '/' . $question_name;
-            $new_directory = __DIR__ . '/../../../../' . $rel_path;
-            $new_file_name = '[' . $survey_id . '][' . $response_id . '][' . $user_code . '][' . $question_name . ']' . $file['name'];
-            $new_file_name_full_path = $new_directory . '/' . $new_file_name;
-            $new_file_name_full_path = str_replace(array("\r", "\n"), '', $new_file_name_full_path);
-            $new_directory           = str_replace(array("\r", "\n"), '', $new_directory);
-            $rel_path                = str_replace(array("\r", "\n"), '', $rel_path);
-            $new_file_name           = str_replace(array("\r", "\n"), '', $new_file_name);
-
-            if (!is_dir($new_directory)) {
-                if (!mkdir($new_directory, 0755, true)) return false;
-            }
-            if (!move_uploaded_file($file['tmp_name'], $new_file_name_full_path)) return false;
-            $return_files[$file['name']] = '?file_path=' . $rel_path . '/' . $new_file_name;
+            $target = SurveyJSFiles::upload_target($survey_id, $response_id, $user_code, $question_name, $file['name'], array('gpx'));
+            if ($target === false || !move_uploaded_file($file['tmp_name'], $target['file'])) return false;
+            $return_files[$file['name']] = $target['value'];
         }
         return $return_files;
     }
