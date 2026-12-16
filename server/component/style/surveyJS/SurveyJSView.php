@@ -144,6 +144,8 @@ class SurveyJSView extends StyleView
                 if ($this->label_survey_done != '') {
                     $alert = new BaseStyleComponent("alert", array(
                         "type" => "danger",
+                        // the section's configured classes, so page CSS scoped to them also styles the note
+                        "css" => (string) $this->model->get_db_field('css', ''),
                         "is_dismissable" => false,
                         "children" => array(new BaseStyleComponent("markdown", array(
                             "text_md" => $this->label_survey_done,
