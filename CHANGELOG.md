@@ -1,5 +1,32 @@
 # SurveyJS Plugin Changelog
 
+## v1.9.0
+
+**File questions upload by default, and uploaded files show on every page.**
+
+### New feature
+- A `file` question added in the Creator gets `storeDataAsText: false`: files go to `upload/…` and the answer holds `?file_path=…` instead of a base64 data URL. Surveys that omit the property keep the SurveyJS default; copied questions keep their source's setting; "Store file content as text" can still be switched on by hand.
+- Stored file answers (`?file_path=upload/…`) are served on any page, so `<img src="{{content}}">` in a CMS loop, the survey on resume and the dashboard all show the file. Access: logged in and the uploader (the user code in the file path is the user's, and the response is theirs), or select access on the `moduleSurveyJSDashboard` page. Images, PDF, audio and video open inline, other types download; several files on one page load in parallel.
+
+### Fixes
+- Dashboard download only serves files inside the upload root with an allowed extension. Before, a `file_path` with `..` let dashboard users download any file PHP could read. A missing file answers 404 instead of printing the server path.
+- Uploads check `response_id`, question name, user code and file name (no `/`, `\`, `:` or control characters) and whitelist file types on the server (images, PDF, Office/OpenDocument, txt/csv, zip, gpx, common audio/video; no svg, html, php, js). `acceptedTypes` was only checked in the browser. A question whose name contains `/`, `\` or `:` can no longer receive uploads — rename it.
+- A survey whose data_config or global values insert text with an apostrophe (e.g. `1h41'` in a defaultValue) no longer fails to load. Core interpolation writes the apostrophe as `\'`, which is not valid JSON; the survey now repairs that before it is sent to the browser.
+- Rich text (`quill`) questions show bullet and numbered lists from a default or a saved answer; before, every `<ul>`/`<li>` was dropped from the editor. Edited answers are stored as plain `<ul>`/`<ol>` HTML with normal spaces, so lists also look right where Quill's CSS is missing (e.g. an e-mail body). Quill has no horizontal rule: an `<hr>` in a default is not shown.
+- File questions (storeDataAsText false) upload each file as soon as it is chosen, one request per file; the answer only keeps the `?file_path=` link. Before, files waited in the browser until "Complete": autosaves stored the base64 preview in the answer, a reload or a later resume lost the files, a second selection of files replaced the first, and all files of a question went in one request (failing above `post_max_size`). A file that cannot be uploaded shows an error at the question.
+- Security: deleting an uploaded GPX file (replace/clear in a `gpx` question) only works for the user who uploaded it. Before, any user who could post to a survey page could delete any `.gpx` in the upload folder by its path.
+- A file removed from a file question (single file or "Clear all") is also deleted on the server, by its uploader only. Before, it stayed in the upload folder.
+- Uploaded files with the same name in one answer (phones often send every photo as `image.jpg`) no longer overwrite each other: the second gets `-2`, the third `-3`, ...
+- A rich text (`quill`) question whose text was typed and deleted again no longer counts as answered: an editor without text or embedded content stores no value, so `isRequired` works. Before, the empty `<p></p>` passed as an answer.
+- `redirect_at_end` with a BASE_PATH-relative path (`|evaluation-list/{{plan.semester}}/all`) keeps its slashes. Core fills `{{...}}` in before the view, so the value reached the keyword branch, which removed every `/` (`/evaluation-listHS2026all`).
+- A survey in display mode (`"mode": "display"` in the survey JSON or in `dynamic_replacement`) no longer stores a response. Before, opening the page saved a "started" row with every value filled in through `data_config`, e.g. a side-by-side GPX comparison wrote a copy of both routes on each visit.
+- A read-only `gpx` question (survey in display mode, `readOnly` question or panel) no longer shows "Choose GPX file" and "Clear": both are disabled and hidden, the file name, map and stats stay. Before, a reader could clear the route (which also asked the server to delete the uploaded GPX) or pick another file.
+- The "survey done" note (`label_survey_done`) carries the section's `css` classes, so page styles scoped to them (e.g. a project class) also apply to the note. Before, the note was rendered without them.
+- A survey that appears after the page has loaded starts by itself, e.g. when core's refresh events (page field `enable_event_listener`, `refresh_sections` of an LLM script) replace the section that holds it. Before, the replaced section showed an empty survey area until the page was reloaded.
+- After a plugin update, browsers load the new survey scripts at once. The plugin's own scripts (`4_surveyJS.js`, `5_videoSegmentWidget.js`, `6_leaflet.js`, `7_gpxQuestionWidget.js`) are versioned by their file date; before, they carried only the core version and browsers kept the old files until core changed.
+- For developers: path checks and the access rule live in `SurveyJSFiles`, used by the upload functions, the dashboard and the new hook.
+- Migration `server/db/v1.9.0.sql`: registers the hook `survey-js-serve-uploaded-file` on `Selfhelp::web_call`. Clear the SelfHelp cache afterwards.
+
 ## v1.8.0
 
 ### New feature
