@@ -426,6 +426,11 @@ function checkTimeout(timeout, localSurvey) {
  * @param {Number | null} newPageNo - The new page that will be loaded after the save
  */
 function saveSurveyJS(survey, newPageNo) {
+    // A survey shown in display mode (survey JSON "mode": "display") only presents data,
+    // e.g. answers of another survey filled in through data_config: it never stores a response.
+    if (survey.mode === 'display') {
+        return false;
+    }
     // Deep-sanitize survey.data via JSON round-trip before handing it to jQuery's $.ajax.
     // Rationale: jQuery's $.param / buildParams recursively iterates object values. If any
     // nested value is a function or a String-wrapper object (whose inherited enumerable
