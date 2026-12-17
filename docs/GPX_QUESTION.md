@@ -84,6 +84,8 @@ Survey.Serializer.addClass(
 | `sampledPointCount`      | number           | `100`   | Number of evenly-spaced points kept when downsampling the route for storage and preview. Must be ≥ 2. |
 | `chooseFileButtonText`   | localized string | *(empty — built-in en/de/fr/it fallback)* | Visible label + tooltip on the "Choose GPX file" upload button. Filled in per-locale via the Creator's Translation tab. Since v1.4.12. |
 | `clearButtonText`        | localized string | *(empty — built-in en/de/fr/it fallback)* | Visible label + tooltip on the "Clear" button. Filled in per-locale via the Creator's Translation tab. Since v1.4.12. |
+| `allowDownload`          | boolean          | `false` | If true, show a download button for the original GPX when sibling `_file` metadata holds a stored `?file_path=upload/…` link. Visible in read-only / display mode. Since v1.10.0. |
+| `downloadButtonText`     | localized string | *(empty — built-in en/de/fr/it fallback)* | Visible label + tooltip on the download button. Since v1.10.0. |
 
 The standard inherited properties (`name`, `valueName`, `title`,
 `description`, `isRequired`, `visible`, `visibleIf`, ...) all apply.
@@ -96,13 +98,13 @@ When `chooseFileButtonText` / `clearButtonText` are left blank the
 widget falls back to this table keyed by `survey.locale`. An empty
 locale, or one not listed below, resolves to the `default` row.
 
-| Locale     | Choose-file label         | Clear label |
-| ---------- | ------------------------- | ----------- |
-| `default`  | Choose GPX file           | Clear       |
-| `en`       | Choose GPX file           | Clear       |
-| `de`       | GPX-Datei wählen          | Löschen     |
-| `fr`       | Choisir un fichier GPX    | Effacer     |
-| `it`       | Scegli file GPX           | Cancella    |
+| Locale     | Choose-file label         | Clear label | Download label        |
+| ---------- | ------------------------- | ----------- | --------------------- |
+| `default`  | Choose GPX file           | Clear       | Download GPX          |
+| `en`       | Choose GPX file           | Clear       | Download GPX          |
+| `de`       | GPX-Datei wählen          | Löschen     | GPX herunterladen     |
+| `fr`       | Choisir un fichier GPX    | Effacer     | Télécharger le GPX    |
+| `it`       | Scegli file GPX           | Cancella    | Scarica GPX           |
 
 The labels live-update when `survey.locale` changes at runtime
 (multilingual surveys with a language switcher); no re-render
@@ -174,6 +176,14 @@ render it without any special-casing:
   }
 ]
 ```
+
+Since v1.10.0 that sibling value is also written to its own data
+column (JSON text). A CMS page can interpolate it, e.g. into a hidden
+text question named `Pre_file` with
+`"defaultValue": "{{plan.gpx_geplant_file}}"`. Set `"allowDownload": true`
+on the `gpx` question to show the download button. Older answers still
+keep the metadata in `_json` until they are saved again or a project
+migration copies the `_json` value into the column.
 
 ## Parsing rules
 
@@ -314,7 +324,8 @@ Drop-in default for adding a GPX question from the Creator toolbox:
   "type": "gpx",
   "name": "gpx_route",
   "title": "Upload GPX route",
-  "sampledPointCount": 100
+  "sampledPointCount": 100,
+  "allowDownload": false
 }
 ```
 

@@ -25,6 +25,14 @@
  *       Used both for the persisted sampledPoints array AND for the
  *       polyline rendered on the preview map.
  *
+ *   allowDownload:boolean      (default false)
+ *       When true and a stored `?file_path=` upload exists, show a
+ *       download button for the original GPX file. Hidden when the
+ *       option is off, so existing surveys stay unchanged.
+ *
+ *   downloadButtonText         (localizable, optional)
+ *       Label of the download button. Falls back to en/de/fr/it.
+ *
  * Value contract
  * --------------
  * The MAIN answer field (the question's normal value) stores the parsed
@@ -107,6 +115,20 @@
                     category: "general",
                     displayName: "\"Clear\" button label (optional, falls back to localized default)",
                     description: "Tooltip + visible label on the clear button. Open the Translation tab to fill in per-locale wording. Leave blank to inherit the built-in en/de/fr/it default."
+                },
+                {
+                    name: "allowDownload:boolean",
+                    default: false,
+                    category: "general",
+                    displayName: "Allow GPX download",
+                    description: "If checked, a download button appears whenever a stored GPX file is available. Uses the existing ?file_path= upload, so the same access rule as other SurveyJS files applies."
+                },
+                {
+                    name: "downloadButtonText",
+                    isLocalizable: true,
+                    category: "general",
+                    displayName: "\"Download\" button label (optional, falls back to localized default)",
+                    description: "Tooltip + visible label on the download button. Open the Translation tab to fill in per-locale wording. Leave blank to inherit the built-in en/de/fr/it default."
                 }
             ],
             null,
@@ -209,6 +231,11 @@
             '<path fill="currentColor" d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h.094l.852 12.142A2 2 0 0 0 7.94 21h8.118a2 2 0 0 0 1.994-1.858L18.906 7H19a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9zm1 2h4v0h-4V5zM7.099 7h9.802l-.842 12H7.941L7.099 7zM10 9a1 1 0 0 0-1 1v7a1 1 0 1 0 2 0v-7a1 1 0 0 0-1-1zm4 0a1 1 0 0 0-1 1v7a1 1 0 1 0 2 0v-7a1 1 0 0 0-1-1z"/>' +
         '</svg>';
 
+    var GPX_DOWNLOAD_ICON_SVG =
+        '<svg class="sjs-gpx__icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
+            '<path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v8.586l2.293-2.293a1 1 0 1 1 1.414 1.414l-4 4a1 1 0 0 1-1.414 0l-4-4a1 1 0 0 1 1.414-1.414L11 12.586V4a1 1 0 0 1 1-1zM5 17a1 1 0 0 1 1 1v1c0 .551.449 1 1 1h10c.551 0 1-.449 1-1v-1a1 1 0 1 1 2 0v1a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-1a1 1 0 0 1 1-1z"/>' +
+        '</svg>';
+
     // -------------------------------------------------------------------
     // 3c) Built-in i18n for the choose / clear button labels.
     //
@@ -226,16 +253,16 @@
     // required.
     // -------------------------------------------------------------------
     var DEFAULT_BUTTON_LABELS = {
-        "default": { choose: "Choose GPX file", clear: "Clear" },
-        "en":      { choose: "Choose GPX file", clear: "Clear" },
-        "de":      { choose: "GPX-Datei wählen", clear: "Löschen" },
-        "fr":      { choose: "Choisir un fichier GPX", clear: "Effacer" },
-        "it":      { choose: "Scegli file GPX", clear: "Cancella" }
+        "default": { choose: "Choose GPX file", clear: "Clear", download: "Download GPX" },
+        "en":      { choose: "Choose GPX file", clear: "Clear", download: "Download GPX" },
+        "de":      { choose: "GPX-Datei wählen", clear: "Löschen", download: "GPX herunterladen" },
+        "fr":      { choose: "Choisir un fichier GPX", clear: "Effacer", download: "Télécharger le GPX" },
+        "it":      { choose: "Scegli file GPX", clear: "Cancella", download: "Scarica GPX" }
     };
 
     /**
      * Resolve the visible label / tooltip for one of the GPX question's
-     * action buttons. `kind` is `"choose"` or `"clear"`.
+     * action buttons. `kind` is `"choose"`, `"clear"` or `"download"`.
      *
      * Resolution order in priority:
      *   1. SurveyJS-resolved per-locale string (`question[propName]`
@@ -244,13 +271,19 @@
      *   3. English default.
      */
     function getButtonLabel(question, kind) {
-        var propName = (kind === "clear") ? "clearButtonText" : "chooseFileButtonText";
+        var propName = (kind === "clear") ? "clearButtonText"
+            : (kind === "download") ? "downloadButtonText"
+            : "chooseFileButtonText";
         var custom = question && question[propName];
         if (typeof custom === "string" && custom.trim()) {
             return custom;
         }
         var locale = (question && question.survey && question.survey.locale) || "";
         var byLocale = (locale && DEFAULT_BUTTON_LABELS[locale]) ? DEFAULT_BUTTON_LABELS[locale] : null;
+        if (!byLocale && locale.indexOf("-") !== -1) {
+            var lang = locale.split("-")[0];
+            byLocale = DEFAULT_BUTTON_LABELS[lang] || null;
+        }
         if (byLocale && byLocale[kind]) return byLocale[kind];
         return DEFAULT_BUTTON_LABELS["default"][kind];
     }
@@ -746,6 +779,17 @@
         }
     }
 
+    function parseFileFieldValue(raw) {
+        if (typeof raw === "string") {
+            var trimmed = raw.trim();
+            if (!trimmed || trimmed.indexOf("{{") === 0 || trimmed === "[object Object]") return null;
+            try { raw = JSON.parse(trimmed); } catch (e) { return null; }
+        }
+        if (Array.isArray(raw) && raw.length > 0) raw = raw[0];
+        if (!raw || typeof raw !== "object") return null;
+        return raw;
+    }
+
     function getFileFieldValue(question) {
         var fileField = getFileFieldName(question);
         if (!fileField) return null;
@@ -753,9 +797,39 @@
         if (!survey) return null;
         var siblingQ = (typeof survey.getQuestionByName === "function")
             ? survey.getQuestionByName(fileField) : null;
-        if (siblingQ) return siblingQ.value;
-        if (typeof survey.getValue === "function") return survey.getValue(fileField);
-        return null;
+        var candidates = [];
+        if (siblingQ) candidates.push(siblingQ.value);
+        if (typeof survey.getValue === "function") candidates.push(survey.getValue(fileField));
+        // Hidden text questions stringify an array defaultValue as
+        // "[object Object]". The original defaultValue still holds the
+        // interpolated file metadata from the CMS.
+        if (siblingQ) candidates.push(siblingQ.defaultValue);
+        for (var i = 0; i < candidates.length; i++) {
+            if (parseFileFieldValue(candidates[i])) return candidates[i];
+        }
+        return siblingQ ? siblingQ.value : null;
+    }
+
+    /**
+     * First stored file object from the sibling `_file` value.
+     * Accepts the native array shape, a single object, or the JSON text
+     * a CMS defaultValue / text question may carry after interpolation.
+     */
+    function getStoredFileMeta(question) {
+        return parseFileFieldValue(getFileFieldValue(question));
+    }
+
+    /**
+     * Browser URL for a stored SurveyJS upload. Only `?file_path=upload/...`
+     * links are accepted, so a forged content value cannot send the click
+     * to another origin.
+     */
+    function getDownloadHref(fileMeta) {
+        if (!fileMeta || typeof fileMeta.content !== "string") return "";
+        var content = fileMeta.content.trim();
+        if (content.indexOf("?file_path=upload/") !== 0) return "";
+        if (content.indexOf("..") !== -1 || /[\r\n]/.test(content)) return "";
+        return window.location.pathname + content;
     }
 
     // -------------------------------------------------------------------
@@ -789,6 +863,10 @@
                         GPX_CLEAR_ICON_SVG +
                         '<span class="sjs-gpx__btn-text"></span>' +
                     '</button>' +
+                    '<a class="sjs-gpx__download" hidden>' +
+                        GPX_DOWNLOAD_ICON_SVG +
+                        '<span class="sjs-gpx__btn-text"></span>' +
+                    '</a>' +
                 '</div>' +
                 '<div class="sjs-gpx__error" role="alert" hidden></div>' +
                 '<div class="sjs-gpx__status" role="status" hidden></div>' +
@@ -802,9 +880,11 @@
             var input        = el.querySelector(".sjs-gpx__input");
             var current      = el.querySelector(".sjs-gpx__current");
             var clearBtn     = el.querySelector(".sjs-gpx__clear");
+            var downloadBtn  = el.querySelector(".sjs-gpx__download");
             var fileBtn      = el.querySelector(".sjs-gpx__file-button");
             var fileBtnText  = fileBtn  ? fileBtn.querySelector(".sjs-gpx__btn-text")  : null;
             var clearBtnText = clearBtn ? clearBtn.querySelector(".sjs-gpx__btn-text") : null;
+            var downloadBtnText = downloadBtn ? downloadBtn.querySelector(".sjs-gpx__btn-text") : null;
             var errorEl      = el.querySelector(".sjs-gpx__error");
             var statusEl     = el.querySelector(".sjs-gpx__status");
             var mapEl        = el.querySelector(".sjs-gpx__map");
@@ -816,12 +896,16 @@
             function applyButtonLabels() {
                 var chooseLabel = getButtonLabel(question, "choose");
                 var clearLabel  = getButtonLabel(question, "clear");
+                var downloadLabel = getButtonLabel(question, "download");
                 if (fileBtnText)  fileBtnText.textContent  = chooseLabel;
                 if (clearBtnText) clearBtnText.textContent = clearLabel;
+                if (downloadBtnText) downloadBtnText.textContent = downloadLabel;
                 if (fileBtn)  fileBtn.setAttribute("title",  chooseLabel);
                 if (clearBtn) clearBtn.setAttribute("title", clearLabel);
+                if (downloadBtn) downloadBtn.setAttribute("title", downloadLabel);
                 if (fileBtn)  fileBtn.setAttribute("aria-label",  chooseLabel);
                 if (clearBtn) clearBtn.setAttribute("aria-label", clearLabel);
+                if (downloadBtn) downloadBtn.setAttribute("aria-label", downloadLabel);
             }
             applyButtonLabels();
 
@@ -841,6 +925,12 @@
                 );
                 question.registerFunctionOnPropertyValueChanged(
                     "clearButtonText", applyButtonLabels, "gpxQuestionClearLabel"
+                );
+                question.registerFunctionOnPropertyValueChanged(
+                    "downloadButtonText", applyButtonLabels, "gpxQuestionDownloadLabel"
+                );
+                question.registerFunctionOnPropertyValueChanged(
+                    "allowDownload", function () { applyDownloadButton(); }, "gpxQuestionAllowDownload"
                 );
             }
             // Keep the handler around so willUnmount can detach it.
@@ -871,12 +961,28 @@
                 statusEl.hidden = !msg;
             }
 
+            function applyDownloadButton() {
+                if (!downloadBtn) return;
+                var fileMeta = getStoredFileMeta(question);
+                var href = getDownloadHref(fileMeta);
+                var show = !!question.allowDownload && href !== "";
+                downloadBtn.hidden = !show;
+                if (!show) {
+                    downloadBtn.removeAttribute("href");
+                    downloadBtn.removeAttribute("download");
+                    return;
+                }
+                downloadBtn.setAttribute("href", href);
+                downloadBtn.setAttribute("download", (fileMeta && fileMeta.name) ? fileMeta.name : "route.gpx");
+            }
+
             function renderFromPayload(payload, fileMeta) {
                 if (!payload) {
                     destroyMap(mapEl);
                     statsEl.innerHTML = "";
                     current.textContent = "";
                     clearBtn.hidden = true;
+                    applyDownloadButton();
                     return;
                 }
                 renderMap(mapEl, payload);
@@ -889,6 +995,7 @@
                     current.textContent = "GPX route";
                 }
                 clearBtn.hidden = question.isReadOnly;
+                applyDownloadButton();
             }
 
             // Read-only (survey in display mode, readOnly question or panel):
@@ -911,13 +1018,12 @@
             function restoreFromValue() {
                 var v = question.value;
                 if (v && typeof v === "object" && Array.isArray(v.sampledPoints) && v.sampledPoints.length > 0) {
-                    var fileField = getFileFieldValue(question);
-                    var fileMeta = (Array.isArray(fileField) && fileField.length > 0) ? fileField[0] : null;
-                    renderFromPayload(v, fileMeta);
+                    renderFromPayload(v, getStoredFileMeta(question));
                     showError(null);
                 } else {
                     renderFromPayload(null, null);
                 }
+                applyDownloadButton();
             }
             restoreFromValue();
             applyReadOnly();
@@ -1050,6 +1156,8 @@
                 try { question.unRegisterFunctionOnPropertyValueChanged("sampledPointCount", "gpxQuestionSampledPointCount"); } catch (e) {}
                 try { question.unRegisterFunctionOnPropertyValueChanged("chooseFileButtonText", "gpxQuestionChooseLabel"); } catch (e) {}
                 try { question.unRegisterFunctionOnPropertyValueChanged("clearButtonText", "gpxQuestionClearLabel"); } catch (e) {}
+                try { question.unRegisterFunctionOnPropertyValueChanged("downloadButtonText", "gpxQuestionDownloadLabel"); } catch (e) {}
+                try { question.unRegisterFunctionOnPropertyValueChanged("allowDownload", "gpxQuestionAllowDownload"); } catch (e) {}
             }
             // Detach the survey-level locale-change listener we
             // installed in afterRender so we don't leak callbacks across

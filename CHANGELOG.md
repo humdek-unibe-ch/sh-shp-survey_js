@@ -1,5 +1,13 @@
 # SurveyJS Plugin Changelog
 
+## v1.9.1 (Work in progress)
+
+**GPX questions can offer a download of the original uploaded file.**
+
+### New feature
+- A `gpx` question has `allowDownload` (default `false`). When it is on and the sibling `<name>_file` value holds a stored `?file_path=upload/…` link, a download button is shown, including in display / read-only mode. The same file-access rule as other SurveyJS uploads applies. `downloadButtonText` is localizable and falls back to en/de/fr/it.
+- File-upload answers (`[{"name","type","content"}]`) are now stored as JSON in their own data column, not only in `_json`. A CMS `data_config` can interpolate `{{scope.question_file}}` into a hidden sibling so a display survey can download the original GPX. Older rows keep the metadata in `_json` until a later save or a project backfill.
+
 ## v1.9.0
 
 **File questions upload by default, and uploaded files show on every page.**

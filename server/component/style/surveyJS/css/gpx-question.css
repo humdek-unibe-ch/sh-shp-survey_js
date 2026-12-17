@@ -136,6 +136,46 @@
 }
 
 /*
+ * Download of the stored original GPX. Same visual language as the
+ * "choose file" button so a read-only comparison still offers one
+ * action without looking like a second upload control.
+ */
+.sjs-gpx__download {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(1 * var(--sjs-base-unit, var(--base-unit, 8px)));
+    padding: calc(1.25 * var(--sjs-base-unit, var(--base-unit, 8px)))
+             calc(2.5 * var(--sjs-base-unit, var(--base-unit, 8px)));
+    border: none;
+    border-radius: calc(0.5 * var(--sjs-base-unit, var(--base-unit, 8px)));
+    background-color: var(--sjs-primary-backcolor-light, var(--primary-light, rgba(25, 179, 148, 0.1)));
+    color: var(--sjs-primary-backcolor, var(--primary, #19b394));
+    font-family: var(--sjs-font-family, inherit);
+    font-size: var(--sjs-font-questiontitle-size, var(--sjs-font-size, 16px));
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+    user-select: none;
+}
+
+.sjs-gpx__download:hover {
+    background-color: var(--sjs-primary-backcolor-dark, rgba(25, 179, 148, 0.18));
+    color: var(--sjs-primary-backcolor, var(--primary, #19b394));
+    text-decoration: none;
+}
+
+.sjs-gpx__download:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--sjs-primary-backcolor, var(--primary, #19b394));
+}
+
+.sjs-gpx__download[hidden] {
+    display: none;
+}
+
+/*
  * Inline action-button icons. Sized in relative units (em) so they
  * scale with the host font-size — keeps them visually balanced against
  * the button text whatever the theme's --sjs-font-size resolves to.

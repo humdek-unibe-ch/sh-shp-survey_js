@@ -48,8 +48,11 @@ For current licensing details and plan options, refer to the official SurveyJS p
   sibling `<answer>_file` field stores upload metadata so the
   dashboard renders a clickable GPX link. Configurable
   `sampledPointCount` (default 100, min 2) controls the downsampled
-  point set used for both storage and preview. Leaflet is vendored
-  locally, no CDN. See [`docs/GPX_QUESTION.md`](docs/GPX_QUESTION.md).
+  point set used for both storage and preview. `allowDownload`
+  (default false) shows a download button for the original `.gpx`
+  when the sibling `_file` metadata is present, including on
+  read-only / display surveys. Leaflet is vendored locally, no CDN.
+  See [`docs/GPX_QUESTION.md`](docs/GPX_QUESTION.md).
 - **Video** (`video`, since v1.4.8): standalone custom question that
   plays an HTML5 video. The URL is in the `videoUrl` property —
   root-relative paths such as `/assets/video.mp4` are resolved against
