@@ -199,8 +199,11 @@ class SurveyJSModel extends StyleModel
                 if ($value === array_values($value)) {
                     // The array is indexed with numerical keys
                     if (is_array($value[0]) && isset($value[0]['type'])) {
-                        // File upload, for now do not store it
-                        unset($data[$key]); // remove the file upload; it is saved in the whole json for now
+                        // Keep the upload metadata as JSON so CMS interpolation
+                        // (`{{table.question_file}}`) and the GPX download button
+                        // can read the stored `?file_path=` link. The full answer
+                        // still stays in `_json`.
+                        $data[$key] = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_UNESCAPED_SLASHES);
                     } else if (is_array($value[0]) && $value[0] !== array_values($value[0])) {
                         // this questions is panel with some repetition
                         $data[$key] = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_UNESCAPED_SLASHES); // encode the data as json
