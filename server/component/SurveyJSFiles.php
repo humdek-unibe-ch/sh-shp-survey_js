@@ -34,8 +34,6 @@ class SurveyJSFiles
         'png' => array('image/png', true),
         'gif' => array('image/gif', true),
         'webp' => array('image/webp', true),
-        'heic' => array('image/heic', false),
-        'heif' => array('image/heif', false),
         'pdf' => array('application/pdf', true),
         'gpx' => array('application/gpx+xml', false),
         'txt' => array('text/plain', false),
