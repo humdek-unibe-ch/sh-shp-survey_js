@@ -145,7 +145,7 @@ class SurveyJSHooks extends BaseHooks
         // OpenStreetMap tile hosts used by the `gpx` question's Leaflet map
         // preview (v1.4.11+). Required in `img-src` because Leaflet loads
         // tiles as plain <img> elements.
-        $osm_img_src = "https://*.tile.openstreetmap.org https://tile.openstreetmap.org";
+        $osm_img_src = "https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://wmts.geo.admin.ch";
         $img_src_patched = false;
         $media_src_patched = false;
         foreach ($resArr as $key => $value) {

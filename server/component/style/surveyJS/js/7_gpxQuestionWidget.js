@@ -30,6 +30,11 @@
  *       download button for the original GPX file. Hidden when the
  *       option is off, so existing surveys stay unchanged.
  *
+ *   defaultMapLayer:string     (default "osm")
+ *       Basemap that loads first: "osm", "swisstopo" or "satellite".
+ *       The viewer can switch layers. Display only; the stored route
+ *       does not change.
+ *
  *   downloadButtonText         (localizable, optional)
  *       Label of the download button. Falls back to en/de/fr/it.
  *
@@ -129,6 +134,14 @@
                     category: "general",
                     displayName: "\"Download\" button label (optional, falls back to localized default)",
                     description: "Tooltip + visible label on the download button. Open the Translation tab to fill in per-locale wording. Leave blank to inherit the built-in en/de/fr/it default."
+                },
+                {
+                    name: "defaultMapLayer",
+                    default: "osm",
+                    choices: ["osm", "swisstopo", "satellite"],
+                    category: "general",
+                    displayName: "Default map layer",
+                    description: "Basemap shown when the route preview opens. The viewer can switch to the other layers. osm = OpenStreetMap, swisstopo = Swisstopo topographic map, satellite = Swisstopo satellite. The choice is display only."
                 }
             ],
             null,
@@ -589,6 +602,11 @@
     // -------------------------------------------------------------------
 
     /**
+     * Render (or re-render) the route preview inside `mapEl` from a
+     * payload (parsed.sampledPoints). Cleans up any previously-created
+     * map on the same element.
+     */
+    /**
      * Faustregel hours from stored distance, ascent and descent.
      */
     function hikingHours(distanceKm, elevationGainM, elevationLossM) {
@@ -601,12 +619,42 @@
         return dist * 0.25 + (up / 100) * 0.25 + (down / 200) * 0.25;
     }
 
+    function normalizeMapLayer(value) {
+        var layer = String(value || "osm").toLowerCase();
+        if (layer === "swisstopo" || layer === "satellite") return layer;
+        return "osm";
+    }
+
     /**
-     * Render (or re-render) the route preview inside `mapEl` from a
-     * payload (parsed.sampledPoints). Cleans up any previously-created
-     * map on the same element.
+     * OpenStreetMap, Swisstopo topographic, Swisstopo satellite.
+     * Returns the layer that should be visible first.
      */
-    function renderMap(mapEl, payload) {
+    function addGpxBaseLayers(map, defaultLayer) {
+        var osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        });
+        var swisstopo = L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg", {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
+        });
+        var satellite = L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
+        });
+        var layers = {
+            "OpenStreetMap": osm,
+            "Swisstopo": swisstopo,
+            "Satellit": satellite
+        };
+        var start = normalizeMapLayer(defaultLayer);
+        var first = start === "swisstopo" ? swisstopo : (start === "satellite" ? satellite : osm);
+        first.addTo(map);
+        L.control.layers(layers, null, { collapsed: true }).addTo(map);
+        return first;
+    }
+
+    function renderMap(mapEl, payload, defaultLayer) {
         if (!mapEl) return;
         if (typeof L === "undefined") {
             mapEl.textContent = "Map library is not loaded.";
@@ -629,10 +677,7 @@
 
         var coords = payload.sampledPoints.map(function (p) { return [p[0], p[1]]; });
         var map = L.map(mapEl, { scrollWheelZoom: false });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+        addGpxBaseLayers(map, defaultLayer);
 
         var polyline = L.polyline(coords, { color: "#2563eb", weight: 4, opacity: 0.85 }).addTo(map);
         L.marker(coords[0]).addTo(map).bindTooltip("Start");
@@ -995,7 +1040,7 @@
                     applyDownloadButton();
                     return;
                 }
-                renderMap(mapEl, payload);
+                renderMap(mapEl, payload, question.defaultMapLayer);
                 renderStats(statsEl, payload);
                 if (fileMeta && fileMeta.name) {
                     current.textContent = fileMeta.name;
