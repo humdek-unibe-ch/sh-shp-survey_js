@@ -440,14 +440,11 @@
         var pts   = parsed.points;
         var total = parsed.totalDistanceM;
 
-        // Compute hiking / biking estimates.
-        // Hiking time uses a simple Naismith-style estimate: 5 km/h flat
-        // plus 1 hour per 600 m climbed.
-        // Biking uses a flat 15 km/h estimate.
+        // Hiking time: Schweizer Wanderwege Faustregel.
+        // 15 min per km, plus 15 min per 100 m ascent, plus 15 min per 200 m descent.
+        // Pauses are not included. Biking stays a flat 15 km/h estimate.
         var totalKm    = total / 1000;
-        var hikingFlat = totalKm / 5.0;
-        var hikingClimb = parsed.elevationGainM / 600;
-        var estimatedHikingTimeHours = hikingFlat + hikingClimb;
+        var estimatedHikingTimeHours = hikingHours(totalKm, parsed.elevationGainM, parsed.elevationLossM);
         var estimatedBikingTimeHours = totalKm / 15.0;
 
         var indices = sampleIndices(pts.length, sampledCount);
@@ -592,6 +589,19 @@
     // -------------------------------------------------------------------
 
     /**
+     * Faustregel hours from stored distance, ascent and descent.
+     */
+    function hikingHours(distanceKm, elevationGainM, elevationLossM) {
+        var dist = parseFloat(distanceKm);
+        var up = parseFloat(elevationGainM);
+        var down = parseFloat(elevationLossM);
+        if (!isFinite(dist)) dist = 0;
+        if (!isFinite(up)) up = 0;
+        if (!isFinite(down)) down = 0;
+        return dist * 0.25 + (up / 100) * 0.25 + (down / 200) * 0.25;
+    }
+
+    /**
      * Render (or re-render) the route preview inside `mapEl` from a
      * payload (parsed.sampledPoints). Cleans up any previously-created
      * map on the same element.
@@ -708,7 +718,7 @@
             { label: "Distance",       value: payload.totalDistanceKm + " km" },
             { label: "Elevation +",    value: payload.elevationGainM + " m" },
             { label: "Elevation −",    value: payload.elevationLossM + " m" },
-            { label: "Hiking (est.)",  value: formatHours(payload.estimatedHikingTimeHours) },
+            { label: "Hiking (est.)",  value: formatHours(hikingHours(payload.totalDistanceKm, payload.elevationGainM, payload.elevationLossM)) },
             { label: "Biking (est.)",  value: formatHours(payload.estimatedBikingTimeHours) },
             { label: "Original pts.",  value: String(payload.pointCountOriginal) },
             { label: "Sampled pts.",   value: String(payload.sampledPointCount) }
