@@ -79,6 +79,36 @@
      * this twice on the same container (e.g. after a logic update
      * swapped the data attribute) is safe.
      */
+    function normalizeMapLayer(value) {
+        var layer = String(value || "osm").toLowerCase();
+        if (layer === "swisstopo" || layer === "satellite") return layer;
+        return "osm";
+    }
+
+    function addGpxBaseLayers(map, defaultLayer) {
+        var osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        });
+        var swisstopo = L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg", {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
+        });
+        var satellite = L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
+        });
+        var layers = {
+            "OpenStreetMap": osm,
+            "Swisstopo": swisstopo,
+            "Satellit": satellite
+        };
+        var start = normalizeMapLayer(defaultLayer);
+        var first = start === "swisstopo" ? swisstopo : (start === "satellite" ? satellite : osm);
+        first.addTo(map);
+        L.control.layers(layers, null, { collapsed: true }).addTo(map);
+    }
+
     function renderContainer(container) {
         if (!container || container.__gpxMapStyleRendered) return;
         if (typeof L === "undefined") return;
@@ -118,10 +148,7 @@
         var coords = points.map(function (p) { return [p[0], p[1]]; });
 
         var map = L.map(mapEl, { scrollWheelZoom: false });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+        addGpxBaseLayers(map, container.getAttribute("data-default-map-layer"));
 
         var polyline = L.polyline(coords, { color: "#2563eb", weight: 4, opacity: 0.85 }).addTo(map);
         L.marker(coords[0]).addTo(map).bindTooltip("Start");

@@ -51,6 +51,12 @@ class GpxMapView extends StyleView
      */
     private $sample_points_raw;
 
+    /**
+     * Basemap that loads first: osm, swisstopo or satellite.
+     * Empty or unknown values fall back to osm in the template.
+     */
+    private $default_map_layer;
+
     /* Constructors ***********************************************************/
 
     /**
@@ -63,6 +69,7 @@ class GpxMapView extends StyleView
     {
         parent::__construct($model);
         $this->sample_points_raw = $model->get_db_field('sample_points', '');
+        $this->default_map_layer = $model->get_db_field('default_map_layer', 'osm');
     }
 
     /* Public Methods *********************************************************/
@@ -83,6 +90,10 @@ class GpxMapView extends StyleView
             // Defensive cast in case the framework already decoded
             // the JSON for us (some interpolation paths do).
             $payload = json_encode($payload);
+        }
+        $default_map_layer = is_string($this->default_map_layer) ? strtolower(trim($this->default_map_layer)) : 'osm';
+        if ($default_map_layer !== 'swisstopo' && $default_map_layer !== 'satellite') {
+            $default_map_layer = 'osm';
         }
         require __DIR__ . "/tpl_gpxMap.php";
         $this->output_debug();
@@ -108,6 +119,7 @@ class GpxMapView extends StyleView
             $decoded = $this->sample_points_raw;
         }
         $style['sample_points'] = $decoded;
+        $style['default_map_layer'] = $this->default_map_layer;
         return $style;
     }
 
