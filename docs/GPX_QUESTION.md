@@ -1,8 +1,8 @@
 # GPX Question Type (`gpx`)
 
 Custom SurveyJS question that accepts a single **GPX track file**,
-parses it in the browser, renders an immediate route preview on a real
-**OpenStreetMap** basemap, and saves both the parsed payload and the
+parses it in the browser, renders an immediate route preview on a
+Leaflet map (OpenStreetMap, Swisstopo topographic or Swisstopo satellite), and saves both the parsed payload and the
 uploaded raw file alongside the survey response. Introduced in
 **plugin v1.4.11**.
 
@@ -86,6 +86,7 @@ Survey.Serializer.addClass(
 | `clearButtonText`        | localized string | *(empty — built-in en/de/fr/it fallback)* | Visible label + tooltip on the "Clear" button. Filled in per-locale via the Creator's Translation tab. Since v1.4.12. |
 | `allowDownload`          | boolean          | `false` | If true, show a download button for the original GPX when sibling `_file` metadata holds a stored `?file_path=upload/…` link. Visible in read-only / display mode. Since v1.10.0. |
 | `downloadButtonText`     | localized string | *(empty — built-in en/de/fr/it fallback)* | Visible label + tooltip on the download button. Since v1.10.0. |
+| `defaultMapLayer`        | string           | `osm`   | Basemap that loads first: `osm`, `swisstopo` or `satellite`. The viewer can switch layers. Display only. Since v1.10.0. |
 
 The standard inherited properties (`name`, `valueName`, `title`,
 `description`, `isRequired`, `visible`, `visibleIf`, ...) all apply.
@@ -201,6 +202,11 @@ The widget parses GPX with the browser's `DOMParser`:
   raw `(lat, lon)` track exactly.
 - Elevation gain / loss is computed by summing only the positive /
   negative deltas between consecutive points.
+- Hiking time uses the Schweizer Wanderwege Faustregel: 15 minutes per
+  kilometre, plus 15 minutes per 100 m of ascent, plus 15 minutes per
+  200 m of descent. Pauses are not included. The stats panel recalculates
+  this from the stored distance, ascent and descent. Biking time stays
+  distance / 15 km/h.
 - Sampling: evenly distributed across the full route. Index `k` in
   `[0, n-1]` maps to `round(k * (total-1) / (n-1))`, which guarantees
   the first and last point are always included.
@@ -259,7 +265,7 @@ images under `css/images/`). No CDN is used at runtime.
 
 The map renders:
 
-- An OpenStreetMap tile layer
+- A Leaflet basemap: OpenStreetMap, Swisstopo topographic (`ch.swisstopo.pixelkarte-farbe`) or Swisstopo satellite (`ch.swisstopo.swissimage`), with a layer switch. `defaultMapLayer` chooses the layer that loads first
   (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`) with the
   upstream attribution string.
 - A single polyline through `sampledPoints` (blue, 4 px, opacity 0.85).
@@ -325,7 +331,8 @@ Drop-in default for adding a GPX question from the Creator toolbox:
   "name": "gpx_route",
   "title": "Upload GPX route",
   "sampledPointCount": 100,
-  "allowDownload": false
+  "allowDownload": false,
+  "defaultMapLayer": "osm"
 }
 ```
 
